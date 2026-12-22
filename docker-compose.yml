@@ -1,4 +1,6 @@
-version: "3.9"
+# Local Debezium source stack: Postgres with logical replication,
+# Kafka, and Kafka Connect with Debezium. This starts the source side
+# only. There is no Flink cluster or Snowflake in compose, see README.
 services:
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
@@ -12,20 +14,22 @@ services:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
   postgres:
     image: postgres:15
     ports: ["5432:5432"]
     environment:
       POSTGRES_DB: source_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-dev-only}
     command: postgres -c wal_level=logical
   debezium:
     image: debezium/connect:2.4
-    depends_on: [kafka,postgres]
+    depends_on: [kafka, postgres]
     ports: ["8083:8083"]
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
       GROUP_ID: debezium-group
       CONFIG_STORAGE_TOPIC: debezium.configs
       OFFSET_STORAGE_TOPIC: debezium.offsets
+      STATUS_STORAGE_TOPIC: debezium.statuses
