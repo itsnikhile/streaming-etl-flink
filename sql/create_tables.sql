@@ -1,11 +1,13 @@
--- CDC target tables
-CREATE TABLE IF NOT EXISTS staging.orders (
-    order_id    VARCHAR(64) NOT NULL,
-    user_id     VARCHAR(32),
-    amount      NUMBER(18,4),
-    status      VARCHAR(32),
-    created_at  TIMESTAMP_NTZ,
-    _op         VARCHAR(16),
-    _cdc_ts     BIGINT,
-    _loaded_at  TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP()
-) CLUSTER BY (DATE(created_at));
+-- CDC current-state target. One row per source table and id, payload
+-- holds the full row as JSON so schema evolution (new columns) needs
+-- no DDL change. The sink MERGEs into this table.
+CREATE SCHEMA IF NOT EXISTS staging;
+
+CREATE TABLE IF NOT EXISTS staging.cdc_events (
+    source_table VARCHAR(128) NOT NULL,
+    id           VARCHAR(64) NOT NULL,
+    payload      VARIANT,
+    cdc_ts       BIGINT,
+    loaded_at    TIMESTAMP_NTZ DEFAULT CURRENT_TIMESTAMP(),
+    PRIMARY KEY (source_table, id)
+);
